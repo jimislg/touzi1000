@@ -16,6 +16,7 @@ function runtime () {
       if (name === './decision-preview') return require('./decision-preview')
       if (name === './research-supplement') return { readSupplement: () => ({ schemaVersion: 1, presentationOnly: true, status: 'unavailable', records: [] }) }
       if (name === './public/investment-core') return require('./public/investment-core')
+      if (name === './public/dividend-core') return require('./public/dividend-core') /* 股息页签纯函数，无网络无磁盘 */
       if (name === './cloud-store') return {}
       if (name === './config-service') return { createConfigService: () => ({ read: async () => ({ holdings: [], universe: [] }), save: async () => { state.saves++; return { ok: true } }, retry: async () => {} }) }
       throw new Error('unavailable module')

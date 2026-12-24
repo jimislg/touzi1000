@@ -36,6 +36,13 @@ function fetchHTTPS(url){ return new Promise((resolve,reject)=>{
 
 /* —— 分红实时数据：东财数据中心，近12个月已实施除息合计口径 —— */
 const DIV_TTL=6*3600*1000; // 缓存6小时（分红数据低频变化，防接口封禁）
+/* 股息页签缓存：分红历史落盘24h（失败10分钟后再试），日线收盘驻留内存30分钟 */
+const DIVCORE=require('./public/dividend-core');
+const HIST_TTL=24*3600*1000, HIST_RETRY=10*60*1000, KLINE_TTL=30*60*1000, klineCache=new Map();
+const emptyCache=()=>({at:null,data:{}});
+function readCache(f){const c=emptyCache();try{const j=JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));if(j&&j.data&&typeof j.data==='object')return{at:j.at||null,data:j.data};}catch(_){}return c;}
+function writeCache(f,c){try{fs.writeFileSync(path.join(ROOT,f),JSON.stringify(c));}catch(_){}}
+function cfgFx(){try{return JSON.parse(fs.readFileSync(path.join(ROOT,'config.json'))).hkdcnyFallback||0.9;}catch(_){return 0.9;}}
 function parseHKAmount(txt){ // 港股PLAN_EXPLAIN解析，优先取港元口径
   if(!txt)return null;
   let m=txt.match(/相当于港币([\d.]+)/); if(m)return {amt:parseFloat(m[1]),cur:'HKD'};
@@ -211,6 +218,57 @@ const server = http.createServer(async (req,res)=>{
           send(200,result);
         }catch(e){send(e.status||500,{ok:false,err:e.status?e.message:'保存未完成，已保留本地记录，请重试'});}
       });return;
+    }
+    /* —— 股息页签：分红历史（东财明细）与日线收盘（腾讯）。文件缓存24h，防接口封禁；失败回吐上次缓存 —— */
+    if(u.pathname==='/api/divhistory'||u.pathname==='/api/kline'){
+      const one=/^(?:(?:sh|sz)\d{6}|hk\d{5})$/, many=/^(?:(?:sh|sz)\d{6}|hk\d{5})(?:,(?:(?:sh|sz)\d{6}|hk\d{5}))*$/;
+      const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
+      if(u.pathname==='/api/kline'){
+        const sym=u.searchParams.get('symbol')||'', n=Math.min(Math.max(parseInt(u.searchParams.get('n'),10)||250,20),600);
+        if(!one.test(sym)){send(400,{ok:false,err:'行情代码格式错误'});return;}
+        const hit=klineCache.get(sym);
+        if(hit&&Date.now()-hit.at<KLINE_TTL){send(200,{ok:true,source:'cache',rows:hit.rows.slice(-n)});return;}
+        try{
+          const j=JSON.parse((await fetchHTTPS(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${sym},day,,,${n+40},qfq`)).toString('utf8'));
+          const node=j&&j.data&&j.data[sym], raw=node&&(node.qfqday||node.day);
+          if(!Array.isArray(raw)||!raw.length)throw new Error('日线数据结构异常');
+          const rows=raw.map(r=>({d:String(r[0]),c:Number(r[2])})).filter(r=>Number.isFinite(r.c)&&r.c>0);
+          klineCache.set(sym,{at:Date.now(),rows});
+          send(200,{ok:true,source:'fresh',fetchedAt:new Date().toISOString(),rows:rows.slice(-n)});
+        }catch(e){
+          if(hit)send(200,{ok:true,source:'stale',rows:hit.rows.slice(-n)});
+          else send(200,{ok:false,err:'日线获取失败：'+String(e.message||e)});
+        }
+        return;
+      }
+      const syms=(u.searchParams.get('symbols')||'').split(',').filter(Boolean);
+      if(!syms.length||syms.length>20||!many.test(syms.join(','))){send(400,{ok:false,err:'行情代码格式错误或数量超限'});return;}
+      const cache=readCache('divhist-cache.json'), need=syms.filter(s=>{const c=cache.data[s];return !c||(!c.err&&Date.now()-c.at>=HIST_TTL)||(c.err&&Date.now()-c.at>=HIST_RETRY);});
+      if(need.length){
+        let fx=cfgFx();
+        try{ const p=parseQuotes(new TextDecoder('gbk').decode(await fetchRemote('http://qt.gtimg.cn/q=whHKDCNY'))).whHKDCNY; if(p&&p.price>0)fx=p.price; }catch(_){}
+        for(const sym of need){
+          const hk=sym.startsWith('hk'), sc=sym.slice(2);
+          const url=hk
+            ? `https://datacenter.eastmoney.com/securities/api/data/v1/get?reportName=RPT_HKF10_INFO_DIVIDEND&columns=ALL&filter=(SECURITY_CODE%3D%22${sc}%22)&pageNumber=1&pageSize=40&sortTypes=-1&sortColumns=NOTICE_DATE&source=F10&client=PC`
+            : `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_SHAREBONUS_DET&columns=ALL&filter=(SECURITY_CODE%3D%22${sc}%22)&pageNumber=1&pageSize=60&sortColumns=EX_DIVIDEND_DATE&sortTypes=-1&source=WEB&client=WEB`;
+          try{
+            const j=JSON.parse((await fetchHTTPS(url)).toString('utf8'));
+            if(j.success===false||!j.result||!Array.isArray(j.result.data))throw new Error('分红数据结构异常');
+            const list=hk?DIVCORE.parseHKRows(j.result.data,fx,parseHKAmount):DIVCORE.parseARows(j.result.data);
+            const old=cache.data[sym];
+            cache.data[sym]={at:Date.now(),fx:hk?fx:undefined,cur:hk?'HKD':'CNY',list};
+            if(old&&old.err)delete cache.data[sym].err;
+          }catch(e){
+            const old=cache.data[sym];
+            cache.data[sym]=old&&old.list?Object.assign({},old,{err:String(e.message||e)}):{at:Date.now(),err:String(e.message||e),list:[]};
+          }
+        }
+        writeCache('divhist-cache.json',cache);
+      }
+      const data={};for(const s of syms)data[s]=cache.data[s]||{list:[]};
+      send(200,{ok:true,fetchedAt:new Date().toISOString(),data});
+      return;
     }
     /* 旧 /api/sync 已由云数据库双写取代并移除（2026-10-07） */
     let p=u.pathname==='/'?'/index.html':u.pathname;

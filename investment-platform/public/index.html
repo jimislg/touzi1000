@@ -199,6 +199,31 @@
   .fbtnrow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
   .fbtn{font-size:12px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer}
   .fbtn.on{color:var(--accent);border-color:var(--accent)}
+  /* 股息页签（2026-12-24） */
+  .dv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+  .dv-card h3{margin:0 0 10px;font-size:16px}
+  .dv-row{display:flex;align-items:center;gap:8px;margin:7px 0;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  .dv-row input,.dv-row select{border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:var(--card);color:var(--ink);font:inherit;min-width:0}
+  .dv-row input[type=number]{width:132px}
+  .dv-hero{background:var(--pilla-bg);color:var(--pilla-ink);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .dv-hero .k{font-size:12px;opacity:.85}
+  .dv-hero .v{font-size:27px;font-weight:700;line-height:1.3}
+  .dv-trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .dv-trio .k{font-size:12px;opacity:.85}
+  .dv-trio .v{font-size:15px;font-weight:600;margin-top:2px}
+  .dv-stats>div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:5px 0;font-size:13px}
+  .dv-stats .k{color:var(--muted)}
+  .dv-bars{display:flex;align-items:flex-end;gap:4px;height:110px;margin:12px 0 4px}
+  .dv-bars i{flex:1;background:var(--stripe);border-radius:3px 3px 0 0;min-height:4px}
+  .dv-bars i.on{background:var(--accent)}
+  .dv-months{display:flex;gap:4px;font-size:11px;color:var(--muted)}
+  .dv-months span{flex:1;text-align:center}
+  .dv-rec{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .dv-track{background:var(--stripe);border-radius:6px;height:8px;overflow:hidden;margin:6px 0 10px}
+  .dv-track i{display:block;height:100%;background:var(--accent)}
+  .dv-table td,.dv-table th{white-space:nowrap}
+  .dv-cal-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .dv-cal-head b{font-size:16px;min-width:52px;text-align:center}
   [hidden]{display:none!important}html{scroll-padding-top:100px;overflow-x:hidden}body{overflow-x:hidden}nav{display:flex;gap:5px;flex-wrap:wrap}nav a[aria-current=page]{background:var(--ghost);color:var(--accent);font-weight:700}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.tw{max-width:100%}td{vertical-align:top}td details{max-width:440px;text-align:left;white-space:normal}details>summary{cursor:pointer;color:var(--accent);padding:6px 0}details p{margin:8px 0}.card input{max-width:100%}.topbar .wrap{gap:7px}#saveReview{margin-top:16px}#saveText{max-width:340px;white-space:normal}@media(max-width:600px){header .sub{display:none}.topbar{position:static}.topbar .wrap{gap:6px}.topbar nav{width:100%;justify-content:space-between}.topbar a{padding:6px 3px;font-size:12px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:12px}.card .v{font-size:19px}.card .s{overflow-wrap:anywhere}.wrap{padding:0 12px}section{padding-top:18px}html{scroll-padding-top:10px}}
 </style>
   <!-- 主题防闪：必须在首屏渲染前执行；标签故意写成 <script > 以便测试脚本仍取主script块 -->
@@ -220,7 +245,7 @@
   <button class="btn ghost" id="themeBtn" onclick="toggleTheme()" title="切换日间/夜间模式">🌙 夜间</button>
   <span class="t" id="saveText"></span>
   <span style="flex:1"></span>
-  <nav aria-label="工作区"><a href="#dash" data-nav="today" onclick="showWorkspace('today')">今日</a><a href="#pos" data-nav="account" onclick="showWorkspace('account')">资产账本</a><a href="#poolA" data-nav="research" onclick="showWorkspace('research')">公司研究</a><a href="#seats" data-nav="portfolio" onclick="showWorkspace('portfolio')">组合决策</a><a href="#calc" data-nav="tools" onclick="showWorkspace('tools')">工具与证据</a></nav>
+  <nav aria-label="工作区"><a href="#dash" data-nav="today" onclick="showWorkspace('today')">今日</a><a href="#pos" data-nav="account" onclick="showWorkspace('account')">资产账本</a><a href="#divid" data-nav="income" onclick="showWorkspace('income')">股息</a><a href="#poolA" data-nav="research" onclick="showWorkspace('research')">公司研究</a><a href="#seats" data-nav="portfolio" onclick="showWorkspace('portfolio')">组合决策</a><a href="#calc" data-nav="tools" onclick="showWorkspace('tools')">工具与证据</a></nav>
 </div></div>
 
 <div class="wrap">
@@ -291,6 +316,46 @@
   <div class="cards" id="divCards" style="margin-top:11px"></div>
 </section>
 
+<!-- 股息计算（2026-12-24 郎刚需求：参考雪球“查股息/算股息/持仓/分红日历”） -->
+<section id="divid" data-workspace="income">
+  <h2>股息计算</h2><p class="desc">新股测算、分红抗跌测算、持仓股息统计与分红日历。全部为本机试算：不写入配置，不产生草稿。分红数据取已实施的除息记录；未来分红可能减少或暂停，测算不代表买卖建议。</p>
+  <div class="dv-grid">
+    <div class="card dv-card">
+      <h3>新股股息测算</h3>
+      <label class="dv-row">标的 <select id="dvSel" data-ui-only onchange="dvPick()"></select></label>
+      <label class="dv-row">或输入代码 <input id="dvCode" data-ui-only placeholder="600036 / 00700 / 515080"> <button class="btn ghost" data-ui-only onclick="dvQuery()">查询</button></label>
+      <div id="dvName" class="dv-row"></div>
+      <label class="dv-row">投资金额（元）<input type="number" id="dvAmt" data-ui-only value="1000000" min="0" step="10000" oninput="renderDividNew()"></label>
+      <label class="dv-row" title="默认取近12个月已实施除息合计，可手工改写">每股分红 <input type="number" id="dvDps" data-ui-only step="0.0001" min="0" oninput="DV.dpsTouched=true;renderDividNew()"> <span id="dvDpsCur"></span></label>
+      <label class="dv-row" title="A股每手100股；港股各股不同，请按券商显示的每手股数修改">每手股数 <input type="number" id="dvLot" data-ui-only value="100" min="1" step="1" oninput="renderDividNew()"></label>
+      <label class="dv-row" title="留空按不扣税测算">股息税率% <input type="number" id="dvTax" data-ui-only value="20" min="0" max="50" step="1" oninput="DV.taxTouched=true;renderDividNew()"></label>
+      <div class="dv-hero" id="dvHero"></div>
+      <div class="dv-stats" id="dvStats"></div>
+      <p class="note" id="dvSrc"></p>
+    </div>
+    <div class="card dv-card">
+      <h3>股价下跌，分红能抵多少</h3>
+      <p class="note" id="dvDropNote"></p>
+      <div class="tw"><table class="dv-table"><thead><tr><th>一年后股价</th><th>股价损失</th><th>分红（税后）</th><th>加上分红后</th></tr></thead><tbody id="dvDrop"></tbody></table></div>
+      <p class="note">假设未来一年分红与过去一年相同，未计交易费用。仅作筛选，不代表总收益或买卖建议。</p>
+    </div>
+    <div class="card dv-card">
+      <h3>持仓股息统计</h3>
+      <div class="dv-hero" id="dvHoldHero"></div>
+      <div class="dv-stats" id="dvHoldStats"></div>
+      <p class="note" id="dvHoldNote"></p>
+      <div class="tw" style="margin-top:8px"><table class="dv-table"><thead><tr><th>持仓</th><th>股数</th><th>平均成本</th><th>现价</th><th>市值</th><th>参考股息率</th><th>年股息（税前）</th></tr></thead><tbody id="dvHoldRows"></tbody></table></div>
+      <p class="note">平均成本、现价按上市币种显示（港股为港元）；总投资、市值、盈亏与分红均按人民币口径，港股按实时汇率折算。成本为含费口径；“已收回”按持有起始日后的除息记录与当前股数估算。</p>
+    </div>
+    <div class="card dv-card">
+      <h3>分红日历</h3>
+      <div class="dv-cal-head"><button class="btn ghost" data-ui-only onclick="dvYear(-1)">‹</button><b id="dvYear"></b><button class="btn ghost" data-ui-only onclick="dvYear(1)">›</button><span class="note" id="dvCalTag"></span></div>
+      <div class="dv-hero"><div class="k">年度股息（税前·按当前持仓估算）</div><div class="v" id="dvCalTotal"></div><div class="dv-bars" id="dvBars"></div><div class="dv-months" id="dvMonths"></div></div>
+      <div id="dvRecs"></div>
+    </div>
+  </div>
+</section>
+
 <!-- 档位复核器 -->
 <section id="calc" data-workspace="tools">
   <h2>工具 · 独立估值试算</h2><p class="desc">切换公司必须重新录入假设。试算只读，不写入正式参考价、评级或批准记录。</p>
@@ -344,6 +409,7 @@
 </div>
 
 <script src="/investment-core.js"></script>
+<script src="/dividend-core.js"></script>
 <script>
 /* ════════ 引擎 ════════ */
 let CFG=null, Q={}, lastFetch=null, timer=null;
@@ -436,7 +502,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(fa
 /* —— 持仓市值/盈亏（实时） —— */
 function hLive(h){return InvestmentCore.holdingValue(h,q(h),hkd());}
 
-function renderAll(){renderDataQuality();renderDash();renderPos();renderSignals();renderDeploy();renderSeats();renderPools();renderDiv();}
+function renderAll(){renderDataQuality();renderDash();renderPos();renderSignals();renderDeploy();renderSeats();renderPools();renderDiv();renderDivid();}
 /* 持仓行级指标（郎刚10-08需求：预计股息+预计年收益率） */
 function divTaxOf(h){const v=InvestmentCore.dividendSummary({...CFG,holdings:[h],cash:0,investable:0,cashYield:0},Q);return v.value;}
 
@@ -753,7 +819,7 @@ function scheduleAutoSave(){if(autoT)clearTimeout(autoT);$('saveText').textConte
 
 function markDirty(){editEpoch++;dirty=Object.keys(editablePatch()).length>1;serverPreviews={};reviewSignature=null;snapshotEdit();if(dirty)scheduleAutoSave();else $('saveText').textContent='没有待保存编辑。';}
 
-document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('input,select')&&!e.target.closest('#calc,#scenarioBox')&&!(e.target.hasAttribute&&e.target.hasAttribute('data-ui-only')))markDirty();});
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('input,select')&&!e.target.closest('#calc,#scenarioBox,#divid')&&!(e.target.hasAttribute&&e.target.hasAttribute('data-ui-only')))markDirty();});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='有未提交草稿，请保存或保留草稿后离开';}});
 
 /* —— 保存（合并式：只提交可编辑字段，不覆盖服务端其他数据） —— */
@@ -779,7 +845,7 @@ function toggleTheme(){
 let serverBaseline=null,serverPreviews={},currentWorkspace='today',reviewSignature=null;
 function sumComplete(a){return a.every(Number.isFinite)?a.reduce((s,v)=>s+v,0):null;}
 function cardsHtml(a){return a.map(c=>'<div class="card"><div class="k">'+escapeHtml(c.k)+'</div><div class="v">'+escapeHtml(c.v)+'</div><div class="s">'+escapeHtml(c.s)+'</div></div>').join('');}
-function workspaceFromHash(){return ({'#dash':'today','#sig':'today','#pos':'account','#div':'account','#account':'account','#seats':'portfolio','#deploy':'portfolio','#portfolio':'portfolio','#poolA':'research','#poolB':'research','#research':'research','#calc':'tools','#method':'tools','#tools':'tools'})[location.hash]||'today';}
+function workspaceFromHash(){return ({'#dash':'today','#sig':'today','#pos':'account','#div':'account','#divid':'income','#account':'account','#seats':'portfolio','#deploy':'portfolio','#portfolio':'portfolio','#poolA':'research','#poolB':'research','#research':'research','#calc':'tools','#method':'tools','#tools':'tools'})[location.hash]||'today';}
 function showWorkspace(name){currentWorkspace=name;document.querySelectorAll('[data-workspace]').forEach(el=>{el.hidden=el.dataset.workspace!==name;});document.querySelectorAll('[data-nav]').forEach(el=>el.setAttribute('aria-current',el.dataset.nav===name?'page':'false'));}
 async function previewDecision(code){if(dirty){$('deployNote').textContent='存在未提交草稿，不能用草稿生成服务器额度。请先核对或放弃草稿。';return;}try{const r=await fetch('/api/decision-preview?code='+encodeURIComponent(code)+'&revision='+encodeURIComponent(CFG._revision)),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.err||'预览失败');if(j.revision!==CFG._revision)throw new Error('版本已变化');serverPreviews[code]=j;renderDeploy();}catch(e){delete serverPreviews[code];$('deployNote').textContent='未取得服务端复核：'+e.message;}}
 function restoreAutoDps(i){const h=CFG.holdings[i];h.dpsManual=false;h._dpsEdited=true;markDirty();renderDiv();}
@@ -787,6 +853,130 @@ function renderLedger(){const box=$('ledgerTable');if(!box)return;const l=Invest
 function runScenario(){const v=$('scenarioR').value;if(v.trim()===''||!Number.isFinite(+v)||+v<=-100){$('scenarioOut').textContent='请输入大于-100%的有限年化假设。';return;}const r=+v/100,ac=CFG.annualContribution||0,capital=totalCapital();if(capital==null){$('scenarioOut').textContent='资产覆盖不全，不能生成全账户情景。';return;}const fv=n=>capital*(1+r)**n+(r===0?ac*n:ac*Math.expm1(n*Math.log1p(r))/r);if(![fv(5),fv(10)].every(Number.isFinite)){$('scenarioOut').textContent='假设超出有限计算范围，请降低输入。';return;}$('scenarioOut').textContent='条件情景（不是预测）：全资产按输入总回报、每年末追加 '+fmt(ac/1e4,2)+' 万；5年 '+fmt(fv(5)/1e4,2)+' 万，10年 '+fmt(fv(10)/1e4,2)+' 万。股息复投已包含在总回报假设中。';}
 function restoreDraft(){try{const p=JSON.parse(localStorage.getItem('ip_pending_edit_v2')||'null');if(!p||p.expectedRevision!==CFG._revision)throw new Error('草稿版本与服务器不同，请复制并逐项核对，不能自动恢复');for(const k of ['investable','cash','cashYield','annualContribution'])if(p[k]!=null)CFG[k]=p[k];for(const key of ['holdings','universe'])for(const row of p[key]||[]){const t=CFG[key].find(x=>x.code===row.code);if(t){for(const k of (key==='holdings'?['shares','cost','buyDate','dps','dpsManual']:['buyPrice','plan','bizTag','tiers']))if(Object.hasOwn(row,k))t[k]=txtVal(k,row[k]);if(key==='holdings'&&(Object.hasOwn(row,'dps')||Object.hasOwn(row,'dpsManual')))t._dpsEdited=true;}}markDirty();renderAll();}catch(e){$('saveText').textContent='草稿未应用：'+e.message;}}
 async function confirmSave(){if(reviewSignature!==JSON.stringify(editablePatch())){$('saveText').textContent='预览后数据已变化，请重新预览。';reviewSignature=null;return;}return performSave();}
+/* ════════ 股息页签 ════════
+ * 2026-12-24 郎刚需求：新股测算 / 分红抗跌测算 / 持仓股息统计 / 分红日历。
+ * 计算全部在 dividend-core.js；这里只取数与渲染。输入均为本机试算，不改CFG、不产生草稿。
+ * 测试沙箱只注入 InvestmentCore，故 DividendCore 缺席时整段静默跳过。 */
+const DC=typeof DividendCore!=='undefined'?DividendCore:null;
+const DV={hist:{},extra:{},extraAt:{},kline:{},busy:{},year:null,dpsTouched:false,taxTouched:false,manual:null,selSig:''};
+const dvNum=v=>{const n=Number(v);return v===''||v==null||!Number.isFinite(n)?null:n;};
+const dvPx=v=>v==null?'—':fmt(v,v>=10?2:3);
+const dvPct=v=>v==null?'—':(v>=0?'+':'')+fmt(v,2)+'%';
+const dvCls=v=>v==null?'':v>0?'up':v<0?'down':'';
+const dvYuan=v=>v==null?'—':(v<0?'-':'')+'¥'+fmt(Math.abs(v),0);
+const dvSigned=v=>v==null?'—':(v>0?'+':'')+dvYuan(v);
+function dvQt(code){const u=CFG.universe.find(x=>x.code===code)||CFG.holdings.find(x=>x.code===code);if(u&&u.qt)return u.qt;const r=DC&&DC.resolveSymbol(code);return r?r.sym:null;}
+function dvEntry(sym){const e=DV.hist[sym];return e&&Array.isArray(e.list)&&!e.err?e.list:[];}
+function dvHoldOf(sym){return CFG.holdings.find(h=>h.qt===sym&&h.shares>0)||null;}
+function dvSince(h){if(h&&/^\d{4}-\d{2}-\d{2}$/.test(h.buyDate||''))return h.buyDate;const ts=(CFG.trades||[]).filter(t=>t.code===h.code&&t.shares>0&&t.date).map(t=>t.date).sort();return ts[0]||null;}
+function dvOptions(){const seen=new Set(),out=[];for(const h of CFG.holdings){if(h.shares>0&&!seen.has(h.code)){seen.add(h.code);out.push({code:h.code,name:h.name+'（已持有）'});}}for(const u of CFG.universe){if(!seen.has(u.code)){seen.add(u.code);out.push({code:u.code,name:u.name||u.code});}}return out;}
+function dvCurrent(){
+  let sym=null,name='',code='';
+  if(DV.manual){sym=DV.manual.sym;name=DV.manual.name;code=DV.manual.code;}
+  else{const sel=$('dvSel');code=sel?sel.value:'';if(!code)return null;sym=dvQt(code);const u=CFG.universe.find(x=>x.code===code)||CFG.holdings.find(x=>x.code===code);name=u?(u.name||code):code;}
+  if(!sym)return null;
+  const qt=Q[sym]||DV.extra[sym],h=dvHoldOf(sym),hk=sym.startsWith('hk');
+  if(qt&&qt.price>0&&qt.name)name=qt.name;
+  return {sym,code,name,price:qt&&qt.price>0?qt.price:null,hk,cur:hk?'港元':'元',holding:h,list:dvEntry(sym)};
+}
+function dvPick(){DV.manual=null;DV.dpsTouched=false;DV.taxTouched=false;renderDivid();}
+function dvQuery(){
+  const r=DC&&DC.resolveSymbol($('dvCode').value);
+  if(!r){$('dvName').textContent='代码无法识别：请输入六位A股代码或港股代码。';return;}
+  const opt=dvOptions().find(o=>o.code===r.code);
+  DV.manual=opt?null:{sym:r.sym,name:r.code,code:r.code};
+  if(opt)$('dvSel').value=opt.code;
+  DV.dpsTouched=false;DV.taxTouched=false;delete DV.extra[r.sym];
+  renderDivid();
+}
+function dvYear(d){const y=new Date().getFullYear();DV.year=Math.min(y+1,Math.max(y-3,(DV.year==null?y:DV.year)+d));renderDividCal();}
+/* 取数：分红历史（持仓+当前标的）、全局行情里没有的代码补一次报价、当前标的日线。已取到的不重复请求。 */
+function dvEnsure(){
+  const c=dvCurrent(),syms=new Set(CFG.holdings.filter(h=>h.shares>0&&h.qt).map(h=>h.qt));
+  if(c)syms.add(c.sym);
+  const now=Date.now(),need=[...syms].filter(s=>{const e=DV.hist[s];return !e||(e.err&&now-(e.clientAt||0)>600000)||(!e.err&&now-(e.clientAt||0)>86400000);});
+  if(need.length&&!DV.busy.hist){DV.busy.hist=true;fetch('/api/divhistory?symbols='+encodeURIComponent(need.join(','))).then(r=>r.json()).then(j=>{if(j&&j.ok&&j.data){Object.keys(j.data).forEach(k=>{DV.hist[k]=Object.assign({},j.data[k],{clientAt:Date.now()});});}}).catch(()=>{}).then(()=>{DV.busy.hist=false;renderDivid();});}
+  if(c&&c.sym){
+    if(!Q[c.sym]&&(!DV.extra[c.sym]||now-(DV.extraAt[c.sym]||0)>60000)&&!DV.busy['q:'+c.sym]){DV.busy['q:'+c.sym]=true;fetch('/api/quotes?symbols='+encodeURIComponent(c.sym)).then(r=>r.json()).then(j=>{if(j&&j.quotes&&j.quotes[c.sym]&&j.quotes[c.sym].price>0){DV.extra[c.sym]=j.quotes[c.sym];DV.extraAt[c.sym]=Date.now();}}).catch(()=>{}).then(()=>{delete DV.busy['q:'+c.sym];renderDivid();});}
+    if(!Array.isArray(DV.kline[c.sym])&&DV.kline[c.sym]!=='err'&&!DV.busy['k:'+c.sym]){DV.busy['k:'+c.sym]=true;fetch('/api/kline?symbol='+encodeURIComponent(c.sym)+'&n=250').then(r=>r.json()).then(j=>{DV.kline[c.sym]=j&&j.ok&&Array.isArray(j.rows)?j.rows:'err';}).catch(()=>{}).then(()=>{delete DV.busy['k:'+c.sym];renderDivid();});}
+  }
+}
+function renderDividNew(){
+  const c=dvCurrent();
+  if(!c){$('dvName').textContent='请选择或查询一只标的。';$('dvHero').innerHTML='';$('dvStats').innerHTML='';$('dvSrc').textContent='';$('dvDrop').innerHTML='';$('dvDropNote').textContent='';return;}
+  $('dvName').innerHTML='<b>'+escapeHtml(c.name)+'</b> <span class="note">'+escapeHtml(c.sym)+(c.price==null?' · 行情获取中…':' · 现价 '+dvPx(c.price)+' '+c.cur)+(c.holding?' · 已持有 '+fmt(c.holding.shares,0)+' 股':'')+'</span>';
+  const st=c.list.length?DC.trailing(c.list):null;
+  const base=c.holding?(Number.isFinite(c.holding.dps)&&!c.holding.dpsStale?c.holding.dps:null):(st?st.dps:null);
+  if(!DV.dpsTouched)$('dvDps').value=base==null?'':String(base);
+  $('dvDpsCur').textContent=c.cur+'/股'+(base==null?'':'（近12个月已实施）');
+  if(!DV.taxTouched){const u=CFG.universe.find(x=>x.code===c.code),t=c.holding?taxRateOf(c.holding).r:(u&&Number.isFinite(u.dividendTaxRate)?u.dividendTaxRate:(c.hk?0.2:0.1));$('dvTax').value=t==null?'':String(Math.round(t*100));}
+  const price=c.price,dps=dvNum($('dvDps').value),taxV=dvNum($('dvTax').value),tax=taxV==null?null:Math.min(Math.max(taxV,0),50)/100;
+  const r=DC.calcNew(dvNum($('dvAmt').value),price,dps,dvNum($('dvLot').value)||100,tax);
+  const kl=Array.isArray(DV.kline[c.sym])?DC.priceStats(DV.kline[c.sym],250):null;
+  if(!r){
+    $('dvHero').innerHTML='<div class="k">预计一年税前分红</div><div class="v">—</div><div class="k">'+(price==null?'等待行情…':(r===null&&dps==null?'请填写每股分红':'金额不足或输入无效'))+'</div>';
+    $('dvStats').innerHTML='';$('dvDrop').innerHTML='';$('dvDropNote').textContent='';
+  }else{
+    $('dvHero').innerHTML='<div class="k">预计一年税前分红</div><div class="v">'+dvYuan(r.gross)+'<span style="font-size:14px;font-weight:400"> 税后 '+dvYuan(r.net)+'</span></div><div class="dv-trio"><div><div class="k">可买股数</div><div class="v">'+fmt(r.shares,0)+' 股</div></div><div><div class="k">预计投入</div><div class="v">'+dvYuan(r.invest)+'</div></div><div><div class="k">近一年分红率</div><div class="v">'+fmt(r.yieldPct,2)+'%</div></div></div>';
+    const prior=c.list.length?DC.priorYear(c.list):null;
+    const rows=[
+      ['近一年收盘中位数',kl?dvPx(kl.median)+' '+c.cur+' · 现价'+(price>=kl.median?'高':'低')+fmt(Math.abs(price/kl.median-1)*100,2)+'%':'—'],
+      ['近一年每股分红',st?(st.dps>0?dvPx(st.dps)+' '+c.cur+(prior>0?' · 较前一年'+dvPct((st.dps/prior-1)*100):' · 前一年无记录'):'近12个月无已实施分红'):'—'],
+      ['连续分红年数',st?(st.streak?st.streak+' 年':'已中断或无记录'):'—'],
+      ['近一年最大回撤',kl?'-'+fmt(Math.abs(kl.maxDrawdownPct),2)+'%':'—'],
+      ['税后股息 / 成本股息率',dvYuan(r.net)+' / '+fmt(r.net/r.invest*100,2)+'%']];
+    $('dvStats').innerHTML=rows.map(x=>'<div><span class="k">'+x[0]+'</span><span>'+x[1]+'</span></div>').join('');
+    $('dvDrop').innerHTML=DC.dropTable(r.shares,price,dps,tax).map(x=>'<tr><td>'+dvPx(x.price)+'（'+(x.drop===0?'持平':'跌'+fmt(-x.drop*100,0)+'%')+'）</td><td><span class="'+dvCls(x.loss)+'">'+dvSigned(x.loss)+'</span></td><td>'+dvYuan(x.div)+'</td><td><b class="'+dvCls(x.total)+'">'+dvSigned(x.total)+'</b></td></tr>').join('');
+    $('dvDropNote').textContent='按 '+fmt(r.shares,0)+' 股、现价 '+dvPx(price)+'、每股分红 '+dvPx(dps)+' 测算。';
+  }
+  const e=DV.hist[c.sym];
+  $('dvSrc').textContent=c.holding?('分红口径：持仓表自动取数的近12个月已实施合计。'+(c.holding.dpsSource||'')):(e&&e.err?'分红数据获取失败（'+e.err+'），可手工填写每股分红。':c.list.length?'分红数据：东财已实施除息记录，近12个月共 '+(st?st.parts.length:0)+' 笔'+(st&&st.lastEx?'，最近除息日 '+st.lastEx:'')+'。':(DV.busy.hist?'分红数据获取中…':'未查到已实施分红记录（基金/ETF的自动分红数据暂不支持），可手工填写每股分红。'));
+}
+function renderDividHold(){
+  const hs=CFG.holdings.filter(h=>h.shares>0);
+  let cost=0,mv=0,gross=0,net=0,day=0,recNet=0,ok=true,netOk=true,dayOk=true,recOk=true;
+  const rows=[];
+  for(const h of hs){
+    const x=hLive(h),qt=q(h),hk=h.market==='HK'||/\.HK$/.test(h.code),fx=hk?hkd():1,dps=Number.isFinite(h.dps)&&!h.dpsStale?h.dps:null,tax=taxRateOf(h).r;
+    if(!x||x.costCNY==null||dps==null){ok=false;}else{cost+=x.costCNY;mv+=x.mvCNY;gross+=h.shares*dps*fx;if(tax==null)netOk=false;else net+=h.shares*dps*fx*(1-tax);}
+    if(qt&&qt.price>0&&qt.prevClose>0)day+=h.shares*(qt.price-qt.prevClose)*fx;else dayOk=false;
+    const list=h.qt?dvEntry(h.qt):[],since=dvSince(h),rec=list.length&&since?DC.recovered(list,since,h.shares,fx,tax):null;
+    if(rec==null||rec.net==null)recOk=false;else recNet+=rec.net;
+    rows.push('<tr><td>'+escapeHtml(h.name)+'</td><td>'+fmt(h.shares,0)+'</td><td>'+(x&&h.cost>0?dvPx(h.cost/fx)+' '+curOf({code:h.code}):'—')+'</td><td>'+(x?dvPx(x.px):'—')+'</td><td>'+(x?dvYuan(x.mvCNY):'—')+'</td><td>'+(dps!=null&&x&&x.px>0?fmt(dps/x.px*100,2)+'%':'—')+'</td><td>'+(dps==null?'—':dvYuan(h.shares*dps*fx))+'</td></tr>');
+  }
+  if(!hs.length){$('dvHoldHero').innerHTML='<div class="k">参考年分红</div><div class="v">—</div><div class="k">当前没有持仓</div>';$('dvHoldStats').innerHTML='';$('dvHoldRows').innerHTML='';$('dvHoldNote').textContent='';return;}
+  const pl=mv-cost,left=cost-recNet,netYears=net>0?left/net:null;
+  $('dvHoldHero').innerHTML='<div class="k">参考年分红（税前）</div><div class="v">'+dvYuan(ok?gross:null)+'</div><div class="dv-trio"><div><div class="k">总投资</div><div class="v">'+dvYuan(ok?cost:null)+'</div></div><div><div class="k">持仓总盈亏</div><div class="v"><span class="'+dvCls(pl)+'">'+dvSigned(pl)+'</span></div></div><div><div class="k">当日盈亏</div><div class="v"><span class="'+dvCls(dayOk?day:null)+'">'+dvSigned(dayOk?day:null)+'</span></div></div></div>';
+  const rows2=[['当前市值',dvYuan(ok?mv:null)],['参考年分红（税后）',dvYuan(netOk?net:null)],['已收回分红（估算）',dvYuan(recOk?recNet:null)],['剩余待回收',dvYuan(ok&&recOk?left:null)],['参考剩余回本时间',netYears==null?'—':netYears<=0?'已回本':fmt(netYears,1)+' 年'],['买入总成本的参考股息率',ok&&cost>0?fmt(gross/cost*100,2)+'%':'—']];
+  $('dvHoldStats').innerHTML=rows2.map(x=>'<div><span class="k">'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+'<div style="display:block;border:0;padding-top:8px"><span class="k">分红回本进度 </span><b>'+fmt(ok&&recOk&&cost>0?recNet/cost*100:null,2)+'%</b><div class="dv-track"><i style="width:'+Math.min(100,ok&&recOk&&cost>0?recNet/cost*100:0)+'%"></i></div></div>';
+  $('dvHoldRows').innerHTML=rows.join('');
+  $('dvHoldNote').textContent=(ok?'':'部分持仓的成本或分红数据缺失，合计仅含已核部分。')+(recOk?'':' 持有起始日或分红记录不全，已收回分红未能估算。');
+}
+function renderDividCal(){
+  if(!DC)return;
+  const y=DV.year==null?new Date().getFullYear():DV.year,now=new Date().getFullYear();
+  $('dvYear').textContent=String(y);
+  $('dvCalTag').textContent=y<=now?'按当年实际除息日':'按近12个月除息日整体后移一年估算';
+  const monthly=Array(12).fill(0),recs=[];
+  for(const h of CFG.holdings){
+    if(!(h.shares>0)||!h.qt)continue;
+    const list=dvEntry(h.qt);if(!list.length)continue;
+    const fx=(h.market==='HK'||/\.HK$/.test(h.code))?hkd():1,c=DC.calendar(list,y,h.shares,fx);
+    c.monthly.forEach((v,i)=>{monthly[i]+=v;});
+    c.records.forEach(r=>recs.push({date:r.date,name:h.name,dps:r.dps,amount:r.amount,state:r.state}));
+  }
+  const total=monthly.reduce((s,v)=>s+v,0),max=Math.max.apply(null,monthly);
+  $('dvCalTotal').textContent=dvYuan(Math.round(total*100)/100);
+  $('dvBars').innerHTML=monthly.map(v=>'<i class="'+(v>0?'on':'')+'" style="height:'+(v>0?Math.max(8,v/max*100):4)+'%" title="'+fmt(v,0)+' 元"></i>').join('');
+  $('dvMonths').innerHTML=monthly.map((v,i)=>'<span>'+String(i+1).padStart(2,'0')+'月</span>').join('');
+  $('dvRecs').innerHTML=recs.length?'<div style="font-weight:600;margin:8px 0 2px">全年除息记录</div>'+recs.sort((a,b)=>a.date<b.date?-1:1).map(r=>'<div class="dv-rec"><span><span class="pill'+(r.state==='estimate'?' wait':'')+'">'+(r.state==='estimate'?'估算':'除息日')+'</span> '+escapeHtml(r.name)+' · 每股 '+dvPx(r.dps)+'</span><span>'+r.date+' · <b>'+dvYuan(r.amount)+'</b></span></div>').join(''):'<p class="note">'+y+' 年没有可显示的除息记录'+(DV.busy.hist?'（分红数据获取中…）':'')+'。</p>';
+}
+function renderDivid(){
+  if(!DC||!CFG)return;
+  const sig=dvOptions().map(o=>o.code+o.name).join('|');
+  if(sig!==DV.selSig){DV.selSig=sig;const cur=$('dvSel').value,opts=dvOptions();$('dvSel').innerHTML=opts.map(o=>'<option value="'+escapeHtml(o.code)+'">'+escapeHtml(o.name+' '+o.code)+'</option>').join('');$('dvSel').value=opts.some(o=>o.code===cur)?cur:(opts[0]?opts[0].code:'');}
+  dvEnsure();renderDividNew();renderDividHold();renderDividCal();
+}
 /* —— 启动 —— */
   {const tb=document.getElementById("themeBtn");if(tb)tb.textContent=document.documentElement.classList.contains("dark")?"☀️ 日间":"🌙 夜间";}
 (async()=>{
