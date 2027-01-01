@@ -17,6 +17,7 @@ investment-platform/server.log
 investment-platform/sync.log
 investment-platform/divcache.json
 investment-platform/divhist-cache.json
+investment-platform/events-cache.json
 investment-platform/config.json.backup*
 investment-platform/*.pending
 investment-platform/*.tmp-*

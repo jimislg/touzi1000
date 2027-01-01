@@ -9,6 +9,7 @@ final class Monitor {
     static let shared = Monitor()
 
     struct StockLine { let name: String; let code: String; let price: Double; let bp: Double }
+    struct EventLine { let date: String; let name: String; let kind: String; let title: String }
     struct Stats {
         var ok = false
         var totalAssets: Double = 0
@@ -18,6 +19,7 @@ final class Monitor {
         var cash: Double = 0
         var crossed: [StockLine] = []
         var near: [StockLine] = []
+        var events: [EventLine] = []
         var stale = false  // 链路失败，数据为上次缓存
     }
     var onUpdate: ((Stats) -> Void)?
@@ -130,10 +132,27 @@ final class Monitor {
         defaults.set(state, forKey: "crossedState")
         defaults.set(false, forKey: "crossedFirstRun")
 
+        // 5) 大事记（服务端聚合缓存6h；本轮取不到沿用上次，不影响行情状态）
+        var events = lastStats.events
+        if let (ed, er) = get("/api/events"), er.statusCode == 200,
+           let ej = try? JSONSerialization.jsonObject(with: ed) as? [String: Any],
+           (ej["ok"] as? Bool) == true,
+           let arr = ej["events"] as? [[String: Any]] {
+            let parsed: [EventLine] = arr.compactMap { e in
+                guard let date = e["date"] as? String, let name = e["name"] as? String,
+                      let kind = e["kind"] as? String, let title = e["title"] as? String else { return nil }
+                return EventLine(date: date, name: name, kind: kind, title: title)
+            }
+            if !parsed.isEmpty || (ej["at"] as? String) != nil {
+                events = parsed
+                notifyNewBad(parsed)
+            }
+        }
+
         let st = Stats(ok: true, totalAssets: total, dayPL: dayPL,
                        dayPct: total - dayPL > 0 ? dayPL / (total - dayPL) : 0,
                        holdingsMV: mvNow, cash: cash,
-                       crossed: crossed, near: near, stale: false)
+                       crossed: crossed, near: near, events: events, stale: false)
         lastStats = st
         DispatchQueue.main.async { [weak self] in
             NSApp.dockTile.badgeLabel = st.crossed.isEmpty ? nil : String(st.crossed.count)
@@ -155,6 +174,29 @@ final class Monitor {
         content.sound = .default
         let req = UNNotificationRequest(identifier: "\(name)-\(Date().timeIntervalSince1970)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)
+    }
+
+    // 新利空公告 → 系统通知（首次运行只建基线不轰炸；跨线才提醒）
+    private func notifyNewBad(_ evs: [EventLine]) {
+        let defaults = UserDefaults.standard
+        var seen = defaults.dictionary(forKey: "badEventSeen") as? [String: Bool] ?? [:]
+        let firstRun = defaults.object(forKey: "badEventFirstRun") == nil
+        for e in evs where e.kind == "bad" {
+            let id = e.date + "|" + e.name + "|" + e.title
+            if seen[id] != true {
+                if !firstRun {
+                    let c = UNMutableNotificationContent()
+                    c.title = "利空公告 · \(e.name)"
+                    c.body = e.title
+                    c.sound = .default
+                    let req = UNNotificationRequest(identifier: "bad-\(abs(id.hashValue))", content: c, trigger: nil)
+                    UNUserNotificationCenter.current().add(req)
+                }
+                seen[id] = true
+            }
+        }
+        defaults.set(seen, forKey: "badEventSeen")
+        defaults.set(false, forKey: "badEventFirstRun")
     }
 
     // MARK: - 菜单栏
@@ -206,6 +248,40 @@ final class Monitor {
         }
         if st.crossed.isEmpty && st.near.isEmpty {
             m.addItem(NSMenuItem(title: "无到价 · 无接近买点标的", action: nil, keyEquivalent: ""))
+        }
+
+        // 大事记：关注池公告/分红除息/重大利空（服务端 6h 缓存聚合）
+        if !st.events.isEmpty {
+            m.addItem(.separator())
+            let head = NSMenuItem(title: "大事记", action: nil, keyEquivalent: "")
+            head.attributedTitle = Self.attr("大事记 · 近14天 \(st.events.count) 条", size: 12, bold: true)
+            m.addItem(head)
+            for e in st.events.prefix(10) {
+                let tag: String, color: NSColor?
+                switch e.kind {
+                case "bad":    tag = "利空"; color = Self.greenDown   // 跌绿口径：利空=绿
+                case "good":   tag = "利好"; color = Self.redUp      // 涨红口径：利好=红
+                case "div":    tag = "分红"; color = Self.redUp
+                case "report": tag = "财报"; color = Self.yellow
+                default:       tag = "公告"; color = nil
+                }
+                let d = String(e.date.suffix(5))  // MM-DD
+                let t = e.title.count > 26 ? String(e.title.prefix(26)) + "…" : e.title
+                let line = NSMutableAttributedString()
+                line.append(Self.attr("\(d) ", size: 11, color: .secondaryLabelColor))
+                line.append(Self.attr("\(tag) ", size: 11, bold: true, color: color))
+                line.append(Self.attr("\(e.name) \(t)", size: 11))
+                let it = NSMenuItem(title: "  \(d) \(tag) \(e.name) \(t)",
+                                    action: #selector(AppDelegate.showWindowFromMenu), keyEquivalent: "")
+                it.attributedTitle = line
+                it.target = target
+                m.addItem(it)
+            }
+            if st.events.count > 10 {
+                let more = NSMenuItem(title: "  …共 \(st.events.count) 条，打开平台查看", action: nil, keyEquivalent: "")
+                more.attributedTitle = Self.attr("  …共 \(st.events.count) 条", size: 11, color: .secondaryLabelColor)
+                m.addItem(more)
+            }
         }
 
         m.addItem(.separator())

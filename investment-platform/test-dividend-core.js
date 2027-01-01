@@ -3,6 +3,8 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert'),CORE=require('./public/investment-core'),DC=require('./public/dividend-core')
 let n=0;const t=(name,f)=>{f();n++;console.log('  PASS '+name)};
 const NOW=Date.parse('2026-12-24T10:00:00+08:00');
+/* 沙箱固定时钟：页面 new Date()/Date.now() 全部钉在 NOW，测试不随真实日期漂移（防跨年炸弹） */
+class FixedDate extends Date { constructor(...a){ a.length?super(...a):super(NOW) } static now(){ return NOW } }
 
 /* —— 代码识别 —— */
 t('resolveSymbol：各写法归一',()=>{
@@ -97,7 +99,7 @@ t('recovered：只计持有起始日之后的除息',()=>{
   const el=id=>elements[id]||(elements[id]={innerHTML:'',textContent:'',value:'',hidden:false,checked:false,style:{},dataset:{},_h:{},addEventListener(k,f){this._h[k]=f}});
   const cfg={cash:0,investable:0,cashYield:0,holdings:[{px:42,qt:'sh600036',dps:2,code:'600036.SH',cost:40,name:'招商银行',grade:'B',market:'A',shares:100,buyDate:'2026-02-01'}],universe:[{px:4.2,qt:'hk02020',dps:2.59,code:'02020.HK',name:'安踏体育',grade:'B',tiers:[],dividendTaxRate:0.2}]};
   const quotes={sh600036:{name:'招商银行',price:42,prevClose:41,pct:2.44},hk02020:{name:'安踏体育',price:80,prevClose:79},whHKDCNY:{price:0.85}};
-  const context=vm.createContext({console,InvestmentCore:CORE,DividendCore:DC,Date,location:{hash:''},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},alert(){},
+  const context=vm.createContext({console,InvestmentCore:CORE,DividendCore:DC,Date:FixedDate,location:{hash:''},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},alert(){},
     document:{getElementById:el,querySelectorAll:s=>s==='[data-workspace]'?[]:[],querySelector:()=>null,documentElement:el('html'),activeElement:null,addEventListener(){}},window:{addEventListener(){}},
     localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     fetch:async url=>{calls.push(url);
@@ -128,9 +130,10 @@ t('recovered：只计持有起始日之后的除息',()=>{
     assert.ok(s.includes('已收回分红（估算')&&s.includes('¥90'),s); /* 100股×1元×(1−10%持有期税率) */assert.ok(s.includes('参考剩余回本时间'),s);
   });
   t('沙箱：分红日历按月落位并给出全年记录',()=>{
-    assert.strictEqual(elements.dvYear.textContent,'2026');assert.ok(elements.dvCalTotal.textContent.includes('¥200'),elements.dvCalTotal.textContent);
+    const Y=new Date(NOW).getFullYear(); /* 日历默认年份=沙箱固定时钟年份，与夹具绑定 */
+    assert.strictEqual(elements.dvYear.textContent,String(Y));assert.ok(elements.dvCalTotal.textContent.includes('¥200'),elements.dvCalTotal.textContent);
     assert.strictEqual((elements.dvRecs.innerHTML.match(/class="dv-rec"/g)||[]).length,2);
-    run('dvYear(1)');assert.ok(elements.dvCalTag.textContent.includes('估算'));assert.strictEqual(elements.dvYear.textContent,'2027');
+    run('dvYear(1)');assert.ok(elements.dvCalTag.textContent.includes('估算'));assert.strictEqual(elements.dvYear.textContent,String(Y+1));
   });
   t('沙箱：试算输入不产生配置草稿（dirty 保持 false）',()=>{
     run('renderDividNew();dvQuery();dvYear(-1)');

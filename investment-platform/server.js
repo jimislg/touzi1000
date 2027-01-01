@@ -104,6 +104,84 @@ async function trustedQuotes(symbols){
 const decisionConfigService={read:async()=>Object.assign(await configService.read(),{_researchSupplement:researchSupplement})};
 const decisionPreview=createDecisionPreview({configService:decisionConfigService,fetchQuotes:trustedQuotes,core:CORE});
 
+/* —— 大事记：关注池公告聚合（东财 np-anotice 接口，A股/港股同源）+ 分红除息事件 —— */
+const EV_TTL=6*3600*1000;
+let evFetching=null;
+const EV_BAD=/减持|质押|冻结|诉讼|仲裁|立案|警示|处罚|问询|监管函|纪律处分|退市|风险提示|预亏|预减|下修|解禁|终止|撤销|违规|失信|评级下调|商誉减值|流拍|未能|延期回复|留置|调查|担保逾期|平仓|强赎|失败/;
+const EV_GOOD=/回购|增持|要约|重组|收购|中标|签订|战略合作|预增|扭亏|业绩.{0,8}增|分红|派息|股息|激励|获批|核准|批准/;
+const EV_REPORT=/年度报告|季度报告|半年度报告|中期报告|业绩快报|业绩预告|業績公告|業績|月報表|年报|季报|半年报/;
+/* 程序性/存档类公告不入清单（核查意见、律师与审计文件、问询回复、摘要、激励回购注销的会计处理等） */
+const EV_SKIP=/核查意见|法律意见|审计报告|评估报告|独立董事|独立财务顾问|前十大股东|问询函.{0,6}回复|回复.{0,8}问询|公告摘要|英文版|回购注销|通知债权人|完成暨|之核查/;
+function evClassify(t){
+  if(EV_SKIP.test(t))return null;
+  if(EV_BAD.test(t))return 'bad';
+  if(EV_REPORT.test(t))return 'report';
+  if(EV_GOOD.test(t))return 'good';
+  return null;
+}
+async function fetchAnnouncements(hk,code){
+  const url=`https://np-anotice-stock.eastmoney.com/api/security/ann?sr=-1&page_size=20&page_index=1&ann_type=${hk?'H':'A'}&client=web&stock_list=${code}`;
+  const j=JSON.parse((await fetchHTTPS(url)).toString('utf8'));
+  const list=j&&j.data&&Array.isArray(j.data.list)?j.data.list:[];
+  return list.map(r=>({date:String(r.notice_date||'').slice(0,10),title:String(r.title_ch||r.title||'').trim(),cols:(r.columns||[]).map(c=>c.column_name).join('/')}))
+    .filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&r.title);
+}
+async function fetchEvents(){
+  const cfg=JSON.parse(fs.readFileSync(path.join(ROOT,'config.json')));
+  const universe=Array.isArray(cfg.universe)?cfg.universe:[];
+  const now=Date.now(),cut=now-14*86400000;
+  const nameByKey={};for(const s of universe)nameByKey[s.qt]=s.name||s.code;
+  const evs=[];
+  const tasks=universe.map(s=>({s,hk:(s.market||'')==='HK',code:(s.market||'')==='HK'?s.code.split('.')[0].padStart(5,'0'):s.code.split('.')[0]}));
+  const BATCH=8;
+  for(let i=0;i<tasks.length;i+=BATCH){
+    await Promise.all(tasks.slice(i,i+BATCH).map(async t=>{
+      try{
+        for(const a of await fetchAnnouncements(t.hk,t.code)){
+          const tm=new Date(a.date+'T00:00:00+08:00').getTime();
+          if(!Number.isFinite(tm)||tm<cut||tm>now+86400000)continue;
+          let title=a.title;
+          if(/翌日披露报表|下一日披露报表/.test(title))continue; // 港股每日披露噪声
+          let kind;
+          const m=title.match(/^公告\s*[-—－]\s*(.+)/);
+          if(m){ if(!t.hk)continue; title=a.cols||m[1]; kind='info'; } // 港股通用标题用分类栏目名
+          else{ kind=evClassify(title); if(!kind)continue; } // 未命中关键词的常规公告不入清单
+          if(title.length>60)title=title.slice(0,60)+'…';
+          evs.push({date:a.date,code:t.s.code,name:nameByKey[t.s.qt]||t.s.code,kind,title});
+        }
+      }catch(_){} // 单只失败不影响整体
+    }));
+  }
+  /* 分红除息事件：近7天已除息 + 未来60天待除息（复用股息页签明细缓存，缺缓存的标的不补抓） */
+  try{
+    const hc=readCache('divhist-cache.json');
+    for(const s of universe){
+      const key=s.qt,ent=hc.data[key];
+      if(!ent||!Array.isArray(ent.list))continue;
+      for(const r of ent.list){
+        if(!r.ex)continue;
+        const tm=new Date(r.ex+'T00:00:00+08:00').getTime();
+        if(!Number.isFinite(tm))continue;
+        const cur=r.cur==='HKD'?'港元':'元';
+        if(r.state==='done'&&tm<=now&&tm>=now-7*86400000)
+          evs.push({date:r.ex,code:s.code,name:nameByKey[s.qt]||s.code,kind:'div',title:`每股${r.dps}${cur}已除息（${r.period||''}）`});
+        else if(r.state==='plan'&&tm>now&&tm<=now+60*86400000)
+          evs.push({date:r.ex,code:s.code,name:nameByKey[s.qt]||s.code,kind:'div',title:`每股${r.dps}${cur}待除息（${r.period||''}）`});
+      }
+    }
+  }catch(_){}
+  evs.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  /* 同日同股同主题去重（标题前14字相同视为同一事件的多份文件） */
+  const seen=new Set(),dedup=[];
+  for(const e of evs){
+    const k=e.code+'|'+e.date+'|'+e.title.slice(0,14);
+    if(seen.has(k))continue;
+    seen.add(k);dedup.push(e);
+  }
+  return {ok:true,at:Date.now(),events:dedup.slice(0,60)};
+}
+
+
 /* —— 访问口令闸门：config.json 存在 accessKey 时启用。
  * 线上发布后 URL 可能被他人碰见，而站内是全部持仓成本，必须口令保护。
  * 本地把 accessKey 删除或置空即可关闭闸门。 —— */
@@ -268,6 +346,24 @@ const server = http.createServer(async (req,res)=>{
       }
       const data={};for(const s of syms)data[s]=cache.data[s]||{list:[]};
       send(200,{ok:true,fetchedAt:new Date().toISOString(),data});
+      return;
+    }
+    /* —— 大事记（2027-01-01）：关注池公告（东财 ann 接口）+ 分红除息（复用股息明细缓存）。
+     * 关键词分类：bad利空 / good利好 / report财报 / div除息 / info港股披露；噪声（翌日披露报表、未命中关键词的常规公告）剔除。
+     * 文件缓存6h，后台静默续期；首次调用返回 pending，Mac app 60s 轮询下一轮自动取到。 —— */
+    if(u.pathname==='/api/events'){
+      const send=(d,tag)=>{res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(Object.assign({},d,{tag})));};
+      let cache=null;try{cache=JSON.parse(fs.readFileSync(path.join(ROOT,'events-cache.json'),'utf8'));}catch(_){}
+      const age=cache&&cache.at?Date.now()-cache.at:Infinity;
+      if(cache&&age<EV_TTL&&Array.isArray(cache.events)){send({ok:true,at:new Date(cache.at).toISOString(),events:cache.events},'cache');return;}
+      if(!evFetching){
+        evFetching=fetchEvents()
+          .then(d=>{fs.writeFileSync(path.join(ROOT,'events-cache.json'),JSON.stringify(d));})
+          .catch(e=>{try{fs.appendFileSync(path.join(ROOT,'server.log'),new Date().toISOString()+' events fetch: '+String(e&&e.stack||e)+'\n');}catch(_){}})
+          .finally(()=>{evFetching=null;});
+      }
+      if(cache&&Array.isArray(cache.events))send({ok:true,at:cache.at?new Date(cache.at).toISOString():null,events:cache.events},'stale');
+      else send({ok:false,pending:true,events:[]},'pending');
       return;
     }
     /* 旧 /api/sync 已由云数据库双写取代并移除（2026-10-07） */
