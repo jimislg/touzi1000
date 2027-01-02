@@ -1,9 +1,9 @@
 #!/bin/zsh
-# 构建投资平台 Mac app：swiftc 编译 + app bundle + 图标 + ad-hoc 签名
+# 构建郎刚投资 Mac app：swiftc 编译 + app bundle + 图标 + ad-hoc 签名
 set -e
 cd "$(dirname "$0")"
 
-APP=InvestPlatform.app
+APP=郎刚投资.app
 rm -rf "$APP" icons.iconset
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" icons.iconset
 
@@ -16,12 +16,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>InvestPlatform</string>
-  <key>CFBundleDisplayName</key><string>投资平台</string>
+  <key>CFBundleName</key><string>郎刚投资</string>
+  <key>CFBundleDisplayName</key><string>郎刚投资</string>
   <key>CFBundleIdentifier</key><string>com.langang.investplatform</string>
   <key>CFBundleExecutable</key><string>InvestPlatform</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleShortVersionString</key><string>1.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

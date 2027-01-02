@@ -9,7 +9,7 @@ final class Monitor {
     static let shared = Monitor()
 
     struct StockLine { let name: String; let code: String; let price: Double; let bp: Double }
-    struct EventLine { let date: String; let name: String; let kind: String; let title: String }
+    struct EventLine { let date: String; let name: String; let code: String; let kind: String; let title: String }
     struct Stats {
         var ok = false
         var totalAssets: Double = 0
@@ -140,8 +140,9 @@ final class Monitor {
            let arr = ej["events"] as? [[String: Any]] {
             let parsed: [EventLine] = arr.compactMap { e in
                 guard let date = e["date"] as? String, let name = e["name"] as? String,
+                      let code = e["code"] as? String,
                       let kind = e["kind"] as? String, let title = e["title"] as? String else { return nil }
-                return EventLine(date: date, name: name, kind: kind, title: title)
+                return EventLine(date: date, name: name, code: code, kind: kind, title: title)
             }
             if !parsed.isEmpty || (ej["at"] as? String) != nil {
                 events = parsed
@@ -272,9 +273,10 @@ final class Monitor {
                 line.append(Self.attr("\(tag) ", size: 11, bold: true, color: color))
                 line.append(Self.attr("\(e.name) \(t)", size: 11))
                 let it = NSMenuItem(title: "  \(d) \(tag) \(e.name) \(t)",
-                                    action: #selector(AppDelegate.showWindowFromMenu), keyEquivalent: "")
+                                    action: #selector(AppDelegate.jumpToEvent(_:)), keyEquivalent: "")
                 it.attributedTitle = line
                 it.target = target
+                it.representedObject = e.code  // 点击 → 唤起窗口并跳到研究页该股（openStock）
                 m.addItem(it)
             }
             if st.events.count > 10 {
@@ -285,7 +287,7 @@ final class Monitor {
         }
 
         m.addItem(.separator())
-        let open = NSMenuItem(title: "打开投资平台", action: #selector(AppDelegate.showWindowFromMenu), keyEquivalent: "1")
+        let open = NSMenuItem(title: "打开郎刚投资", action: #selector(AppDelegate.showWindowFromMenu), keyEquivalent: "1")
         open.target = target
         m.addItem(open)
         let autostart = NSMenuItem(title: "开机自启动", action: #selector(AppDelegate.toggleLaunchAtLogin), keyEquivalent: "")

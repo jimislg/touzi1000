@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1380, height: 920),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "投资平台"
+        window.title = "郎刚投资"
         window.isReleasedWhenClosed = false  // 关窗=仅隐藏。AppKit 默认 close 即释放窗口，之后 Dock 重开会向僵尸窗口发消息 → SIGSEGV（2027-01-02 崩溃报告定位）
         window.contentView = web
         window.minSize = NSSize(width: 980, height: 640)
@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         progressObs = web.observe(\.estimatedProgress, options: [.new]) { [weak self] wv, _ in
             guard let self else { return }
-            self.window.title = wv.estimatedProgress < 0.999 ? "投资平台 — 加载中…" : "投资平台"
+            self.window.title = wv.estimatedProgress < 0.999 ? "郎刚投资 — 加载中…" : "郎刚投资"
         }
 
         // 窗口获得焦点 / app 激活 → 调页面自身的 refresh(true)，等价于手动点刷新，
@@ -106,6 +106,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     @objc func showWindowFromMenu() { showWindow() }
     @objc func monitorNow() { Monitor.shared.start(port: LOCAL) }  // 保留入口（重复 start 幂等）
 
+    // 大事记菜单项：唤起窗口并跳到研究页该股（页面全局 openStock(code)）
+    @objc func jumpToEvent(_ sender: NSMenuItem) {
+        guard let code = sender.representedObject as? String,
+              code.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." }) else { return }
+        showWindow()
+        web.evaluateJavaScript("typeof openStock==='function' ? openStock('\(code)') : null", completionHandler: nil)
+    }
+
     @objc func toggleLaunchAtLogin() {
         guard #available(macOS 13.0, *) else { return }
         if SMAppService.mainApp.status == .enabled {
@@ -139,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "隐藏窗口（监控继续）", action: #selector(NSWindow.orderOut(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "退出投资平台", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "退出郎刚投资", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
         let viewItem = NSMenuItem(); main.addItem(viewItem)

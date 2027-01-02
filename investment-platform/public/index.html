@@ -758,7 +758,7 @@ const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 function poolRow(u,idx){
  const x=q(u),r=InvestmentCore.researchState(u),summary=InvestmentCore.researchSummary(u,CFG),held=CFG.holdings.find(h=>h.code===u.code),bp=u.buyPrice,hit=x&&bp>0&&x.price<=bp;
  const heldMv=held?(hmv=>hmv&&hmv.mvCNY!=null?' · '+fmt(hmv.mvCNY/1e4,1)+'万':'')(hLive(held)):''; // 郎刚10-25晚：持仓pill带市值金额，方便对比
- return '<tr><td class="namecol">'+escapeHtml(u.name)+'<span class="pill '+escapeHtml(u.grade)+'">'+escapeHtml(u.grade)+'</span>'+(held?'<span class="pill hold">'+held.shares+'股'+heldMv+'</span>':'')+'<br><span class="note">'+u.code+'</span></td><td>'+(!x?'报价缺失':hit?'已到价':bp==null?'未定价':'未到参考价')+(summary.supplementLabel?'<br><span class="note">公开材料已补</span>':'')+'</td><td>'+fmt(x?.price,2)+'<br><span class="note">'+(x?.snapshot?'备用快照·日期待核':InvestmentCore.displayQuoteTime(Q[u.qt]?.time||''))+'</span></td><td style="white-space:normal">'+tierCell(u,x)+'</td><td><input aria-label="'+escapeHtml(u.name)+'经营标签" data-u="'+idx+'" data-k="bizTag" class="tagin" maxlength="40" value="'+escapeHtml(u.bizTag||'')+'"></td><td style="text-align:left;white-space:normal"><details><summary>研究与策略记录</summary>'+ (summary.supplementLabel?'<p class="note">'+escapeHtml(summary.supplementLabel)+'</p><p><a href="'+escapeHtml(summary.reportPath||'/research/index.html')+'" target="_blank" rel="noopener">阅读公司完整研究与来源</a> · <a href="/research/index.html" target="_blank" rel="noopener">补全清单</a></p>':'')+'<p>持有依据：'+escapeHtml(summary.thesis)+'</p><p>证伪条件：'+escapeHtml(summary.breakers)+'</p><p>复核日期：'+escapeHtml(summary.reviewBy)+'</p>'+'<details><summary>四档参考价与原始批示</summary><p class="note">'+tierCell(u,x)+'</p><p class="note">'+escapeHtml(u.note||'')+'</p><p class="note">'+escapeHtml(u.plan||'')+'</p></details><details><summary>编辑参考价/备注草稿（不授予执行资格）</summary><label>参考价 <input type="number" min="0" data-u="'+idx+'" data-k="buyPrice" value="'+(bp??'')+'"></label><input class="plan" data-u="'+idx+'" data-k="plan" value="'+escapeHtml(u.plan||'')+'"></details></details></td></tr>';
+ return '<tr data-code="'+escapeHtml(u.code)+'"><td class="namecol">'+escapeHtml(u.name)+'<span class="pill '+escapeHtml(u.grade)+'">'+escapeHtml(u.grade)+'</span>'+(held?'<span class="pill hold">'+held.shares+'股'+heldMv+'</span>':'')+'<br><span class="note">'+u.code+'</span></td><td>'+(!x?'报价缺失':hit?'已到价':bp==null?'未定价':'未到参考价')+(summary.supplementLabel?'<br><span class="note">公开材料已补</span>':'')+'</td><td>'+fmt(x?.price,2)+'<br><span class="note">'+(x?.snapshot?'备用快照·日期待核':InvestmentCore.displayQuoteTime(Q[u.qt]?.time||''))+'</span></td><td style="white-space:normal">'+tierCell(u,x)+'</td><td><input aria-label="'+escapeHtml(u.name)+'经营标签" data-u="'+idx+'" data-k="bizTag" class="tagin" maxlength="40" value="'+escapeHtml(u.bizTag||'')+'"></td><td style="text-align:left;white-space:normal"><details><summary>研究与策略记录</summary>'+ (summary.supplementLabel?'<p class="note">'+escapeHtml(summary.supplementLabel)+'</p><p><a href="'+escapeHtml(summary.reportPath||'/research/index.html')+'" target="_blank" rel="noopener">阅读公司完整研究与来源</a> · <a href="/research/index.html" target="_blank" rel="noopener">补全清单</a></p>':'')+'<p>持有依据：'+escapeHtml(summary.thesis)+'</p><p>证伪条件：'+escapeHtml(summary.breakers)+'</p><p>复核日期：'+escapeHtml(summary.reviewBy)+'</p>'+'<details><summary>四档参考价与原始批示</summary><p class="note">'+tierCell(u,x)+'</p><p class="note">'+escapeHtml(u.note||'')+'</p><p class="note">'+escapeHtml(u.plan||'')+'</p></details><details><summary>编辑参考价/备注草稿（不授予执行资格）</summary><label>参考价 <input type="number" min="0" data-u="'+idx+'" data-k="buyPrice" value="'+(bp??'')+'"></label><input class="plan" data-u="'+idx+'" data-k="plan" value="'+escapeHtml(u.plan||'')+'"></details></details></td></tr>';
 }
 
 const POOL_FILTERS=[['all','全部',()=>true],['trig','已到价',s=>s==='trig'],['near','接近',s=>s==='near'],['wait','等待',s=>s==='wait'],['held','持仓',st=>st.held],['unheld','未持仓',st=>!st.held],['exit','退出观察',st=>st.exitWatch]]; // 郎刚10-25晚：与小程序观察页同源分类（match参数=状态对象或字符串）
@@ -847,6 +847,27 @@ function sumComplete(a){return a.every(Number.isFinite)?a.reduce((s,v)=>s+v,0):n
 function cardsHtml(a){return a.map(c=>'<div class="card"><div class="k">'+escapeHtml(c.k)+'</div><div class="v">'+escapeHtml(c.v)+'</div><div class="s">'+escapeHtml(c.s)+'</div></div>').join('');}
 function workspaceFromHash(){return ({'#dash':'today','#sig':'today','#pos':'account','#div':'account','#divid':'income','#account':'account','#seats':'portfolio','#deploy':'portfolio','#portfolio':'portfolio','#poolA':'research','#poolB':'research','#research':'research','#calc':'tools','#method':'tools','#tools':'tools'})[location.hash]||'today';}
 function showWorkspace(name){currentWorkspace=name;document.querySelectorAll('[data-workspace]').forEach(el=>{el.hidden=el.dataset.workspace!==name;});document.querySelectorAll('[data-nav]').forEach(el=>el.setAttribute('aria-current',el.dataset.nav===name?'page':'false'));}
+/* 大事记跳转入口（Mac app 菜单调用）：切研究页 → 必要时清筛选 → 展开该股记录 → 滚动+高亮。返回是否命中。 */
+window.openStock=function(code){
+  try{
+    const esc=(window.CSS&&CSS.escape)?CSS.escape(code):code;
+    showWorkspace('research');
+    const find=()=>document.querySelector('#aTable tr[data-code="'+esc+'"],#bTable tr[data-code="'+esc+'"]');
+    let r=find();
+    if(!r){
+      const si=$('researchSearch');const sf=$('researchFilter');
+      if(si&&si.value)si.value='';
+      if(sf&&sf.value)sf.value='';
+      renderPools();
+      r=find();
+    }
+    if(!r)return false;
+    r.querySelectorAll('details').forEach(d=>{d.open=true;});
+    r.scrollIntoView({behavior:'smooth',block:'center'});
+    if(r.animate)r.animate([{backgroundColor:'#ffd54d'},{backgroundColor:'transparent'}],{duration:900,iterations:3});
+    return true;
+  }catch(e){return false;}
+};
 async function previewDecision(code){if(dirty){$('deployNote').textContent='存在未提交草稿，不能用草稿生成服务器额度。请先核对或放弃草稿。';return;}try{const r=await fetch('/api/decision-preview?code='+encodeURIComponent(code)+'&revision='+encodeURIComponent(CFG._revision)),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.err||'预览失败');if(j.revision!==CFG._revision)throw new Error('版本已变化');serverPreviews[code]=j;renderDeploy();}catch(e){delete serverPreviews[code];$('deployNote').textContent='未取得服务端复核：'+e.message;}}
 function restoreAutoDps(i){const h=CFG.holdings[i];h.dpsManual=false;h._dpsEdited=true;markDirty();renderDiv();}
 function renderLedger(){const box=$('ledgerTable');if(!box)return;const l=InvestmentCore.ledgerSummary(CFG);box.innerHTML='<p class="note">'+escapeHtml(l.label)+' · '+l.withoutProof+'笔凭证字段待补 · '+l.duplicateCandidates.length+'条相似成交候选。以下为原始记录，不自动合并或删除。</p><table><thead><tr><th>日期</th><th>证券</th><th>股数/价格</th><th>方向/凭证</th></tr></thead><tbody>'+(CFG.trades||[]).map((t,i)=>'<tr><td>'+escapeHtml(t.date||'待核')+'</td><td>'+escapeHtml(t.code||'待核')+'</td><td>'+fmt(t.shares,0)+' / '+fmt(t.price,3)+'</td><td>'+escapeHtml(t.side||'方向未结构化')+' · '+escapeHtml(t.tradeId||'成交号待核')+(l.duplicateCandidates.includes(i)?' · 相似记录待核':'')+'</td></tr>').join('')+'</tbody></table>';}
