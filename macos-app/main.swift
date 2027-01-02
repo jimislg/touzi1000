@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "投资平台"
+        window.isReleasedWhenClosed = false  // 关窗=仅隐藏。AppKit 默认 close 即释放窗口，之后 Dock 重开会向僵尸窗口发消息 → SIGSEGV（2027-01-02 崩溃报告定位）
         window.contentView = web
         window.minSize = NSSize(width: 980, height: 640)
         window.center()
@@ -65,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { showWindow() }
+        if !flag, window != nil, window.isVisible == false { showWindow() }
         return true
     }
 
