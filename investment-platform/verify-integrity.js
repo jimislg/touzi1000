@@ -38,6 +38,7 @@ function runtime () {
       if (name === 'https') return { get: (...args) => remote('dividend', args) }
       if (name === 'fs') return { readFileSync: () => JSON.stringify(config), appendFileSync: () => { state.writes++ } }
       if (name === 'path') return path
+      if (name === 'child_process') return { spawn: () => ({ stdout: { on () {} }, on (ev, fn) { if (ev === 'close') setTimeout(() => fn(1), 0) } }) } /* 大事记摘要curl抓取：沙箱内立即失败，不真发网络请求 */
       if (name === './config-service') return require('./config-service')
       if (name === './decision-preview') return require('./decision-preview')
       if (name === './public/investment-core') return CORE

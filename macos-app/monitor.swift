@@ -190,7 +190,7 @@ final class Monitor {
                     c.title = "利空公告 · \(e.name)"
                     c.body = e.title
                     c.sound = .default
-                    if let u = e.url { c.userInfo["url"] = u }  // 点通知 → 浏览器打开公告原文
+                    c.userInfo["code"] = e.code  // 点通知 → 大事记卡片窗口锚定该股
                     let req = UNNotificationRequest(identifier: "bad-\(abs(id.hashValue))", content: c, trigger: nil)
                     UNUserNotificationCenter.current().add(req)
                 }
@@ -288,6 +288,9 @@ final class Monitor {
         }
 
         m.addItem(.separator())
+        let cards = NSMenuItem(title: "大事记 · 个股卡片", action: #selector(AppDelegate.showEventCards), keyEquivalent: "2")
+        cards.target = target
+        m.addItem(cards)
         let open = NSMenuItem(title: "打开郎刚投资", action: #selector(AppDelegate.showWindowFromMenu), keyEquivalent: "1")
         open.target = target
         m.addItem(open)

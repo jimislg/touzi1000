@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var window: NSWindow!
     var web: WKWebView!
     var statusItem: NSStatusItem!
+    var cardWindow: NSWindow?
+    var cardWeb: WKWebView?
     var lastTrigger = Date.distantPast
     var progressObs: NSKeyValueObservation?
 
@@ -106,21 +108,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     @objc func showWindowFromMenu() { showWindow() }
     @objc func monitorNow() { Monitor.shared.start(port: LOCAL) }  // 保留入口（重复 start 幂等）
 
-    // 大事记菜单项：有原文链接 → 默认浏览器打开公告全文；无链接（分红除息）→ 唤起窗口跳该股研究行
+    // 大事记：打开个股卡片窗口（可选锚定某只股票）
+    @objc func showEventCards() { openCards(code: nil) }
+
+    func openCards(code: String?) {
+        if cardWindow == nil {
+            let cfg = WKWebViewConfiguration()
+            cardWeb = WKWebView(frame: .zero, configuration: cfg)
+            cardWeb!.navigationDelegate = self
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 780),
+                             styleMask: [.titled, .closable, .resizable],
+                             backing: .buffered, defer: false)
+            w.title = "大事记 · 个股卡片"
+            w.contentView = cardWeb
+            w.center()
+            w.isReleasedWhenClosed = false
+            cardWindow = w
+        }
+        guard let cardWindow, let cardWeb else { return }
+        var anchor = ""
+        if let code, code.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." }) { anchor = "#" + code }
+        if let u = URL(string: "http://127.0.0.1:\(LOCAL)/events.html?key=\(KEY)\(anchor)") {
+            cardWeb.load(URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 40))
+        }
+        cardWindow.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // 大事记菜单项：打开个股卡片窗口并锚定该股（卡片内含摘要，原文链接按需点）
     @objc func jumpToEvent(_ sender: NSMenuItem) {
         guard let payload = sender.representedObject as? String else { return }
         let parts = payload.components(separatedBy: "|||")
-        guard parts.count >= 1 else { return }
-        let code = parts[0]
-        guard code.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." }) else { return }
-        let urlStr = parts.count > 1 ? parts[1] : ""
-        if let urlStr = urlStr.isEmpty ? nil : urlStr, urlStr.hasPrefix("https://"),
-           let u = URL(string: urlStr) {
-            NSWorkspace.shared.open(u)  // 公告原文全文
-        } else {
-            showWindow()
-            web.evaluateJavaScript("typeof openStock==='function' ? openStock('\(code)') : null", completionHandler: nil)
-        }
+        guard let code = parts.first, code.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." }) else { return }
+        openCards(code: code)
     }
 
     @objc func toggleLaunchAtLogin() {
@@ -188,23 +208,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        // 卡片窗口里点「公告原文」(target=_blank)：外部链接交给系统浏览器，不覆盖卡片页
+        if webView !== web, let u = navigationAction.request.url, u.host?.contains("127.0.0.1") != true {
+            NSWorkspace.shared.open(u)
+            return nil
+        }
         webView.load(navigationAction.request)
         return nil
     }
 
-    // UNUserNotificationCenterDelegate：点系统通知 → 有原文链接打开原文，否则唤起窗口
+    // UNUserNotificationCenterDelegate：点系统通知 → 打开大事记卡片窗口锚定该股
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        let urlStr = response.notification.request.content.userInfo["url"] as? String
-        DispatchQueue.main.async {
-            if let urlStr = urlStr, !urlStr.isEmpty, urlStr.hasPrefix("https://"), let u = URL(string: urlStr) {
-                NSWorkspace.shared.open(u)
-            } else {
-                NSApp.activate(ignoringOtherApps: true)
-                self.showWindow()
-            }
-        }
+        let code = response.notification.request.content.userInfo["code"] as? String
+        DispatchQueue.main.async { self.openCards(code: code) }
         completionHandler()
     }
 

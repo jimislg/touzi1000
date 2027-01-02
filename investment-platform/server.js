@@ -6,6 +6,7 @@
  */
 const http = require('http');
 const https = require('https');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const PORT = process.env.PORT || 8307;
@@ -119,6 +120,34 @@ function evClassify(t){
   if(EV_GOOD.test(t))return 'good';
   return null;
 }
+/* 公告全文 → 核心内容摘要：去表头/免责声明噪声，优先取含数字与金额的句子（无LLM，纯抽取式，2-3句封顶180字） */
+function evSummarize(raw){
+  if(!raw)return null;
+  let t=String(raw).replace(/\r/g,'\n');
+  t=t.replace(/[^\n]*证券代码[:：][^\n]*|[^\n]*证券简称[:：][^\n]*|公告编号[:：][^\n]*|股份代號[:：][^\n]*|股份代号[:：][^\n]*/g,'\n');
+  t=t.replace(/[^\n]*保证[^。]*公告内容[^。]*。/g,'');
+  t=t.replace(/香港交易及結算所有限公司[^。]*。|香港交易及结算所有限公司[^。]*。/g,'');
+  t=t.replace(/\s+/g,' ').trim();
+  if(t.length<12)return null;
+  const sents=t.split(/(?<=[。！？!?])/).map(s=>s.trim()).filter(s=>s.length>=8&&s.length<=120);
+  const key=sents.filter(s=>/\d|%|％|元|億|亿|股|港元|人民幣|人民币|收购|回购|终止|变更/.test(s));
+  const pick=(key.length?key:sents).slice(0,3).join(' ');
+  if(!pick)return null;
+  return pick.length>180?pick.slice(0,180)+'…':pick;
+}
+async function evFetchSummary(url,hk){
+  const m=url.match(/\/([A-Z0-9]+)\.html/);
+  if(!m)return null;
+  try{
+    /* 东财内容接口 WAF 敏感：裸 curl 可通，带浏览器头/node https 均被拒 → 系统默认参数裸抓 */
+    const buf=await new Promise((resolve,reject)=>{
+      const c=spawn('curl',['-s','--max-time','8',`https://np-cnotice-stock.eastmoney.com/api/content/ann?art_code=${m[1]}&client_source=web&client=web&notice_type=${hk?'H':'A'}`],{stdio:['ignore','pipe','ignore']});
+      let out=[];c.stdout.on('data',d=>out.push(d));c.on('close',code=>code===0?resolve(Buffer.concat(out)):reject(new Error('curl exit '+code)));c.on('error',reject);
+    });
+    const j=JSON.parse(buf.toString('utf8'));
+    return evSummarize((j.data||{}).notice_content);
+  }catch(_){return null;}
+}
 async function fetchAnnouncements(hk,code){
   const url=`https://np-anotice-stock.eastmoney.com/api/security/ann?sr=-1&page_size=20&page_index=1&ann_type=${hk?'H':'A'}&client=web&stock_list=${code}`;
   const j=JSON.parse((await fetchHTTPS(url)).toString('utf8'));
@@ -180,8 +209,42 @@ async function fetchEvents(){
     if(seen.has(k))continue;
     seen.add(k);dedup.push(e);
   }
-  return {ok:true,at:Date.now(),events:dedup.slice(0,60)};
+  /* 收录历史（个股卡片数据底座）：按 date|code|title 去重增量合并，保留最近300条。
+   * 摘要不在本函数内抓取——内容接口WAF限流敏感，由 evSummaryJob 每10分钟补1条，抓到永久收录。 */
+  let hist={list:[]};
+  try{const h=JSON.parse(fs.readFileSync(path.join(ROOT,'events-history.json'),'utf8'));if(Array.isArray(h.list))hist=h;}catch(_){}
+  const hkeys=new Set(hist.list.map(x=>x.date+'|'+x.code+'|'+x.title));
+  for(const e of dedup){const k=e.date+'|'+e.code+'|'+e.title;if(!hkeys.has(k)){hist.list.push(e);hkeys.add(k);}}
+  /* 历史里已有摘要的条目回填给本轮事件 */
+  for(const e of dedup){
+    if(!e.summary){
+      const he=hist.list.find(x=>x.date===e.date&&x.code===e.code&&x.title===e.title);
+      if(he&&he.summary)e.summary=he.summary;
+    }
+  }
+  hist.list.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  hist.list=hist.list.slice(0,300);
+  hist.at=Date.now();
+  try{fs.writeFileSync(path.join(ROOT,'events-history.json'),JSON.stringify(hist));}catch(_){}
+  return {ok:true,at:Date.now(),events:dedup.slice(0,60),history:hist.list};
 }
+
+/* 摘要补抓任务：每10分钟最多1条（单请求/轮，对WAF最友好）。近30天缺摘要的公告按时间倒序逐条收敛。 */
+function evSummaryJob(){
+  let hist=null;
+  try{hist=JSON.parse(fs.readFileSync(path.join(ROOT,'events-history.json'),'utf8'));}catch(_){return;}
+  if(!hist||!Array.isArray(hist.list))return;
+  const cut=Date.now()-30*86400000;
+  const target=hist.list.find(e=>e.url&&e.kind!=='div'&&!e.summary&&new Date(e.date+'T00:00:00+08:00').getTime()>=cut);
+  if(!target)return;
+  evFetchSummary(target.url,(target.code||'').endsWith('.HK')).then(s=>{
+    if(!s)return;
+    target.summary=s;
+    try{fs.writeFileSync(path.join(ROOT,'events-history.json'),JSON.stringify(hist));}catch(_){}
+  }).catch(()=>{});
+}
+const evSummaryTimer=setInterval(evSummaryJob,10*60*1000);evSummaryTimer.unref();
+setTimeout(evSummaryJob,20*1000).unref();
 
 
 /* —— 访问口令闸门：config.json 存在 accessKey 时启用。
@@ -357,15 +420,15 @@ const server = http.createServer(async (req,res)=>{
       const send=(d,tag)=>{res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(Object.assign({},d,{tag})));};
       let cache=null;try{cache=JSON.parse(fs.readFileSync(path.join(ROOT,'events-cache.json'),'utf8'));}catch(_){}
       const age=cache&&cache.at?Date.now()-cache.at:Infinity;
-      if(cache&&age<EV_TTL&&Array.isArray(cache.events)){send({ok:true,at:new Date(cache.at).toISOString(),events:cache.events},'cache');return;}
+      if(cache&&age<EV_TTL&&Array.isArray(cache.events)){send({ok:true,at:new Date(cache.at).toISOString(),events:cache.events,history:cache.history||[]},'cache');return;}
       if(!evFetching){
         evFetching=fetchEvents()
           .then(d=>{fs.writeFileSync(path.join(ROOT,'events-cache.json'),JSON.stringify(d));})
           .catch(e=>{try{fs.appendFileSync(path.join(ROOT,'server.log'),new Date().toISOString()+' events fetch: '+String(e&&e.stack||e)+'\n');}catch(_){}})
           .finally(()=>{evFetching=null;});
       }
-      if(cache&&Array.isArray(cache.events))send({ok:true,at:cache.at?new Date(cache.at).toISOString():null,events:cache.events},'stale');
-      else send({ok:false,pending:true,events:[]},'pending');
+      if(cache&&Array.isArray(cache.events))send({ok:true,at:cache.at?new Date(cache.at).toISOString():null,events:cache.events,history:cache.history||[]},'stale');
+      else send({ok:false,pending:true,events:[],history:[]},'pending');
       return;
     }
     /* 旧 /api/sync 已由云数据库双写取代并移除（2026-10-07） */

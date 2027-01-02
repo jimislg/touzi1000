@@ -8,9 +8,11 @@ function runtime () {
   const state = { cfg: { accessKey: 'fixture-only', holdings: [], universe: [] }, saves: 0, missing: false }
   const context = vm.createContext({
     __dirname, Buffer, URL, console, TextDecoder, process: { env: { PORT: '18307' } }, setInterval: () => ({ unref () {} }),
+    setTimeout: () => ({ unref () {} }), clearTimeout () {},
     require: name => {
       if (name === 'http') return { createServer: fn => { handler = fn; return {} } }
       if (name === 'https') return {}
+      if (name === 'child_process') return { spawn: () => ({ stdout: { on () {} }, on (ev, fn) { if (ev === 'close') setTimeout(() => fn(1), 0) } }) } /* 大事记摘要curl抓取：沙箱内立即失败返回，不真发网络请求 */
       if (name === 'path') return path
       if (name === 'fs') return { readFileSync: () => { if (state.missing) throw new Error('missing'); return JSON.stringify(state.cfg) } }
       if (name === './decision-preview') return require('./decision-preview')
