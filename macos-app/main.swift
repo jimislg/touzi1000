@@ -106,12 +106,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     @objc func showWindowFromMenu() { showWindow() }
     @objc func monitorNow() { Monitor.shared.start(port: LOCAL) }  // 保留入口（重复 start 幂等）
 
-    // 大事记菜单项：唤起窗口并跳到研究页该股（页面全局 openStock(code)）
+    // 大事记菜单项：有原文链接 → 默认浏览器打开公告全文；无链接（分红除息）→ 唤起窗口跳该股研究行
     @objc func jumpToEvent(_ sender: NSMenuItem) {
-        guard let code = sender.representedObject as? String,
-              code.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." }) else { return }
-        showWindow()
-        web.evaluateJavaScript("typeof openStock==='function' ? openStock('\(code)') : null", completionHandler: nil)
+        guard let payload = sender.representedObject as? String else { return }
+        let parts = payload.components(separatedBy: "|||")
+        guard parts.count >= 1 else { return }
+        let code = parts[0]
+        guard code.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." }) else { return }
+        let urlStr = parts.count > 1 ? parts[1] : ""
+        if let urlStr = urlStr.isEmpty ? nil : urlStr, urlStr.hasPrefix("https://"),
+           let u = URL(string: urlStr) {
+            NSWorkspace.shared.open(u)  // 公告原文全文
+        } else {
+            showWindow()
+            web.evaluateJavaScript("typeof openStock==='function' ? openStock('\(code)') : null", completionHandler: nil)
+        }
     }
 
     @objc func toggleLaunchAtLogin() {
@@ -183,12 +192,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         return nil
     }
 
-    // UNUserNotificationCenterDelegate：点系统通知 → 唤起窗口
+    // UNUserNotificationCenterDelegate：点系统通知 → 有原文链接打开原文，否则唤起窗口
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
-        showWindow()
+        let urlStr = response.notification.request.content.userInfo["url"] as? String
+        DispatchQueue.main.async {
+            if let urlStr = urlStr, !urlStr.isEmpty, urlStr.hasPrefix("https://"), let u = URL(string: urlStr) {
+                NSWorkspace.shared.open(u)
+            } else {
+                NSApp.activate(ignoringOtherApps: true)
+                self.showWindow()
+            }
+        }
         completionHandler()
     }
 

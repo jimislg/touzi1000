@@ -123,7 +123,7 @@ async function fetchAnnouncements(hk,code){
   const url=`https://np-anotice-stock.eastmoney.com/api/security/ann?sr=-1&page_size=20&page_index=1&ann_type=${hk?'H':'A'}&client=web&stock_list=${code}`;
   const j=JSON.parse((await fetchHTTPS(url)).toString('utf8'));
   const list=j&&j.data&&Array.isArray(j.data.list)?j.data.list:[];
-  return list.map(r=>({date:String(r.notice_date||'').slice(0,10),title:String(r.title_ch||r.title||'').trim(),cols:(r.columns||[]).map(c=>c.column_name).join('/')}))
+  return list.map(r=>({date:String(r.notice_date||'').slice(0,10),title:String(r.title_ch||r.title||'').trim(),cols:(r.columns||[]).map(c=>c.column_name).join('/'),art:String(r.art_code||'')}))
     .filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&r.title);
 }
 async function fetchEvents(){
@@ -147,7 +147,9 @@ async function fetchEvents(){
           if(m){ if(!t.hk)continue; title=a.cols||m[1]; kind='info'; } // 港股通用标题用分类栏目名
           else{ kind=evClassify(title); if(!kind)continue; } // 未命中关键词的常规公告不入清单
           if(title.length>60)title=title.slice(0,60)+'…';
-          evs.push({date:a.date,code:t.s.code,name:nameByKey[t.s.qt]||t.s.code,kind,title});
+          /* 原文链接：东财公告详情页（Mac app 点事件直接打开全文；A股/港股同一格式，已实测200） */
+          const link=a.art?`https://data.eastmoney.com/notices/detail/${t.code}/${a.art}.html`:null;
+          evs.push({date:a.date,code:t.s.code,name:nameByKey[t.s.qt]||t.s.code,kind,title,url:link});
         }
       }catch(_){} // 单只失败不影响整体
     }));

@@ -9,7 +9,7 @@ final class Monitor {
     static let shared = Monitor()
 
     struct StockLine { let name: String; let code: String; let price: Double; let bp: Double }
-    struct EventLine { let date: String; let name: String; let code: String; let kind: String; let title: String }
+    struct EventLine { let date: String; let name: String; let code: String; let kind: String; let title: String; let url: String? }
     struct Stats {
         var ok = false
         var totalAssets: Double = 0
@@ -142,7 +142,7 @@ final class Monitor {
                 guard let date = e["date"] as? String, let name = e["name"] as? String,
                       let code = e["code"] as? String,
                       let kind = e["kind"] as? String, let title = e["title"] as? String else { return nil }
-                return EventLine(date: date, name: name, code: code, kind: kind, title: title)
+                return EventLine(date: date, name: name, code: code, kind: kind, title: title, url: e["url"] as? String)
             }
             if !parsed.isEmpty || (ej["at"] as? String) != nil {
                 events = parsed
@@ -190,6 +190,7 @@ final class Monitor {
                     c.title = "利空公告 · \(e.name)"
                     c.body = e.title
                     c.sound = .default
+                    if let u = e.url { c.userInfo["url"] = u }  // 点通知 → 浏览器打开公告原文
                     let req = UNNotificationRequest(identifier: "bad-\(abs(id.hashValue))", content: c, trigger: nil)
                     UNUserNotificationCenter.current().add(req)
                 }
@@ -276,7 +277,7 @@ final class Monitor {
                                     action: #selector(AppDelegate.jumpToEvent(_:)), keyEquivalent: "")
                 it.attributedTitle = line
                 it.target = target
-                it.representedObject = e.code  // 点击 → 唤起窗口并跳到研究页该股（openStock）
+                it.representedObject = e.code + "|||" + (e.url ?? "")  // 点击 → 打开公告原文（无原文的div事件→跳该股研究行）
                 m.addItem(it)
             }
             if st.events.count > 10 {
